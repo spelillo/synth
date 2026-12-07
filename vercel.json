@@ -25,7 +25,8 @@
     { "source": "/find-blank-cells-in-csv", "destination": "/find-blank-cells-in-csv.html" },
     { "source": "/top-n-per-group-in-csv", "destination": "/top-n-per-group-in-csv.html" },
     { "source": "/running-total-in-csv", "destination": "/running-total-in-csv.html" },
-    { "source": "/find-and-replace-in-csv", "destination": "/find-and-replace-in-csv.html" }
+    { "source": "/find-and-replace-in-csv", "destination": "/find-and-replace-in-csv.html" },
+    { "source": "/percent-change-in-csv", "destination": "/percent-change-in-csv.html" }
   ],
   "crons": [
     { "path": "/api/cron/enterprise-renewal-notices", "schedule": "0 13 * * *" },
