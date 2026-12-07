@@ -43,5 +43,6 @@ running client-side, entirely in your browser tab.
 - [Guide — top N rows per group in a CSV with ROW_NUMBER and RANK, and sorting text numbers correctly](https://synth-sql.com/top-n-per-group-in-csv)
 - [Guide — running totals and moving averages in a CSV with SQL window functions](https://synth-sql.com/running-total-in-csv)
 - [Guide — find and replace values in a CSV: REPLACE, fixing capitalization, turning "$1,200" into a number, and CASE](https://synth-sql.com/find-and-replace-in-csv)
+- [Guide — month-over-month percent change in a CSV with LAG and FIRST_VALUE](https://synth-sql.com/percent-change-in-csv)
 - [About](https://synth-sql.com/welcome)
 - [Machine-readable pricing](https://synth-sql.com/pricing.md)

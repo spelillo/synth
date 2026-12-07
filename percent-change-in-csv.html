@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How to Calculate Percent Change in a CSV with SQL | Synth</title>
+<meta name="description" content="Calculate month-over-month percent change in a CSV, per group or since the first month, with the SQL LAG function in your browser. Nothing is uploaded.">
+<link rel="canonical" href="https://synth-sql.com/percent-change-in-csv">
+<meta property="og:title" content="How to Calculate Percent Change in a CSV with SQL">
+<meta property="og:description" content="Calculate month-over-month percent change in a CSV, per group or since the first month, with the SQL LAG function in your browser. Nothing is uploaded.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://synth-sql.com/percent-change-in-csv">
+<meta property="og:image" content="https://synth-sql.com/synth-og-card-v2.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="synthfavicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="marketing.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "How to Calculate Percent Change in a CSV with SQL",
+      "description": "Calculate month-over-month percent change in a CSV, per group or since the first month, with the SQL LAG function in your browser. Nothing is uploaded.",
+      "url": "https://synth-sql.com/percent-change-in-csv",
+      "dateModified": "2026-12-07",
+      "author": {
+        "@type": "Organization",
+        "name": "Synth"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Synth",
+        "logo": "https://synth-sql.com/synth-logo.png"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How do I calculate percent change between rows in a CSV?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Drop the CSV into Synth and compare each row with the one before it using LAG: 100.0 * (value - LAG(value) OVER (ORDER BY month)) / LAG(value) OVER (ORDER BY month)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why is the first month blank?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The first month has no earlier month to compare with, so LAG returns NULL and the percent change is blank. That is expected."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I calculate percent change for each group?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Add PARTITION BY inside OVER, for example LAG(amount) OVER (PARTITION BY region ORDER BY month). Each region is compared only with its own previous month."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "My dates are full dates like 2026-03-14. How do I get months?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Group by SUBSTR(date, 1, 7), which turns 2026-03-14 into 2026-03. This works when dates are stored as YYYY-MM-DD."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why use CAST in these queries?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Synth keeps CSV values as text. Casting to REAL makes sure the values are added and divided as numbers."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How big a CSV can I use?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Up to 100,000 rows on the free plan, and up to 500,000 rows with Premium."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+  <script defer src="/analytics.js"></script>
+</head>
+<body>
+
+<header class="site-header">
+  <a href="/" class="site-header-logo-link">
+    <img src="synth-logo.png" alt="Synth" class="site-header-logo">
+  </a>
+  <nav class="site-header-nav">
+    <a href="/welcome">About</a>
+    <a href="/" class="cta">Open Synth</a>
+  </nav>
+</header>
+
+<main>
+  <div class="kicker">Guide</div>
+  <h1 class="page-title">How to calculate percent change in a CSV</h1>
+
+  <p class="lede">Did revenue go up or down this month, and by how much? Percent change compares each row with the one before it. In a spreadsheet that means a formula pointing at the cell above; in SQL the <code class="inline-code">LAG</code> function fetches the previous row for you. Synth loads your CSV into a SQLite database in your browser, so you can run it right away. Nothing is installed, and the file never leaves your computer.</p>
+
+  <h2>The example file</h2>
+  <p>Say you drop a <code class="inline-code">revenue.csv</code> like this into <a href="/">Synth</a>. It becomes a table called <code class="inline-code">revenue</code>:</p>
+  <pre class="code-block"><code>month   | region | amount
+2026-01 | East   | 1200
+2026-01 | West   | 800
+2026-02 | East   | 1500
+2026-02 | West   | 760
+2026-03 | East   | 1350
+2026-03 | West   | 950
+2026-04 | East   | 1800
+2026-04 | West   | 0</code></pre>
+  <p>Synth keeps CSV values as text, so the queries below wrap <code class="inline-code">amount</code> in <code class="inline-code">CAST(... AS REAL)</code> to do the math on numbers.</p>
+
+  <h2>Month-over-month change for the whole file</h2>
+  <p>First add up each month, then compare each total with the month before it. <code class="inline-code">LAG(total) OVER (ORDER BY month)</code> is the previous month&#x27;s total:</p>
+  <pre class="code-block"><code>WITH monthly AS (
+  SELECT month, SUM(CAST(amount AS REAL)) AS total
+  FROM revenue
+  GROUP BY month
+)
+SELECT month, total,
+       LAG(total) OVER (ORDER BY month) AS prev_total,
+       ROUND(100.0 * (total - LAG(total) OVER (ORDER BY month))
+             / LAG(total) OVER (ORDER BY month), 1) AS pct_change
+FROM monthly
+ORDER BY month;</code></pre>
+  <pre class="code-block"><code>month   | total  | prev_total | pct_change
+2026-01 | 2000.0 |            |
+2026-02 | 2260.0 | 2000.0     | 13.0
+2026-03 | 2300.0 | 2260.0     | 1.8
+2026-04 | 1800.0 | 2300.0     | -21.7</code></pre>
+  <p>January is blank because there is no earlier month to compare it with. Months stored as <code class="inline-code">YYYY-MM</code> sort correctly as text, which is why <code class="inline-code">ORDER BY month</code> works without converting anything.</p>
+
+  <h2>Percent change for each group</h2>
+  <p><code class="inline-code">PARTITION BY region</code> compares each region only with its own previous month:</p>
+  <pre class="code-block"><code>SELECT month, region, CAST(amount AS REAL) AS amount,
+       ROUND(100.0 * (CAST(amount AS REAL)
+               - LAG(CAST(amount AS REAL)) OVER (PARTITION BY region ORDER BY month))
+             / LAG(CAST(amount AS REAL)) OVER (PARTITION BY region ORDER BY month), 1) AS pct_change
+FROM revenue
+ORDER BY region, month;</code></pre>
+  <pre class="code-block"><code>month   | region | amount | pct_change
+2026-01 | East   | 1200.0 |
+2026-02 | East   | 1500.0 | 25.0
+2026-03 | East   | 1350.0 | -10.0
+2026-04 | East   | 1800.0 | 33.3
+2026-01 | West   | 800.0  |
+2026-02 | West   | 760.0  | -5.0
+2026-03 | West   | 950.0  | 25.0
+2026-04 | West   | 0.0    | -100.0</code></pre>
+
+  <h2>Change since the first month</h2>
+  <p>To measure every month against a fixed starting point instead of the month before, swap <code class="inline-code">LAG</code> for <code class="inline-code">FIRST_VALUE</code>:</p>
+  <pre class="code-block"><code>WITH monthly AS (
+  SELECT month, SUM(CAST(amount AS REAL)) AS total
+  FROM revenue
+  GROUP BY month
+)
+SELECT month, total,
+       ROUND(100.0 * (total - FIRST_VALUE(total) OVER (ORDER BY month))
+             / FIRST_VALUE(total) OVER (ORDER BY month), 1) AS pct_since_jan
+FROM monthly
+ORDER BY month;</code></pre>
+  <pre class="code-block"><code>month   | total  | pct_since_jan
+2026-01 | 2000.0 | 0.0
+2026-02 | 2260.0 | 13.0
+2026-03 | 2300.0 | 15.0
+2026-04 | 1800.0 | -10.0</code></pre>
+  <p>Click <strong>Download CSV</strong> above any result to save it.</p>
+
+  <h2>Don&#x27;t want to write SQL?</h2>
+  <p>Sign in and ask the AI assistant something like &quot;percent change in amount from the previous month for each region.&quot; It writes the query from your column names, never your data.</p>
+
+  <h2>Frequently asked questions</h2>
+  <details class="faq-item">
+    <summary>How do I calculate percent change between rows in a CSV?</summary>
+    <p>Drop the CSV into Synth and compare each row with the one before it using LAG: 100.0 * (value - LAG(value) OVER (ORDER BY month)) / LAG(value) OVER (ORDER BY month).</p>
+  </details>
+  <details class="faq-item">
+    <summary>Why is the first month blank?</summary>
+    <p>The first month has no earlier month to compare with, so LAG returns NULL and the percent change is blank. That is expected.</p>
+  </details>
+  <details class="faq-item">
+    <summary>How do I calculate percent change for each group?</summary>
+    <p>Add PARTITION BY inside OVER, for example LAG(amount) OVER (PARTITION BY region ORDER BY month). Each region is compared only with its own previous month.</p>
+  </details>
+  <details class="faq-item">
+    <summary>My dates are full dates like 2026-03-14. How do I get months?</summary>
+    <p>Group by SUBSTR(date, 1, 7), which turns 2026-03-14 into 2026-03. This works when dates are stored as YYYY-MM-DD.</p>
+  </details>
+  <details class="faq-item">
+    <summary>Why use CAST in these queries?</summary>
+    <p>Synth keeps CSV values as text. Casting to REAL makes sure the values are added and divided as numbers.</p>
+  </details>
+  <details class="faq-item">
+    <summary>How big a CSV can I use?</summary>
+    <p>Up to 100,000 rows on the free plan, and up to 500,000 rows with Premium.</p>
+  </details>
+
+  <div class="related-guides">
+    <h2>More guides</h2>
+    <ul>
+      <li><a href="/running-total-in-csv">Running total in a CSV</a></li>
+      <li><a href="/top-n-per-group-in-csv">Top N rows per group in a CSV</a></li>
+      <li><a href="/pivot-table-from-csv-with-sql">Make a pivot table from a CSV with SQL</a></li>
+      <li><a href="/guides">All guides →</a></li>
+    </ul>
+  </div>
+
+  <div class="cta-band">
+    <h2>Calculate percent change in your own CSV</h2>
+    <p>No sign-in required to start.</p>
+    <a href="/" class="cta-btn">Open Synth</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <div class="site-footer-brand">Synth</div>
+    <nav class="site-footer-links">
+      <a href="/welcome">About</a>
+      <a href="/guides">Guides</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/privacy">Privacy Policy</a>
+    </nav>
+    <div class="site-footer-copyright">&copy; 2026 Synth. All rights reserved.</div>
+  </div>
+</footer>
+
+</body>
+</html>
